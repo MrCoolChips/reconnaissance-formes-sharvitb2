@@ -3,6 +3,7 @@ package experiment;
 import io.Affichage;
 import io.CsvWriter;
 import io.DatasetLoader;
+import io.TableauDeBord;
 import model.Dataset;
 import model.Methode;
 
@@ -24,7 +25,9 @@ import java.util.Locale;
  *   --donnees DIR     dossier des signatures (défaut : exemples/=Signatures)
  *   --sortie DIR      dossier des résultats CSV (défaut : results)
  *   --graine N        graine aléatoire (défaut : 42)
- *   --experience X    tout | knn | nuees | vote | pr | echelle (défaut : tout)
+ *   --experience X    tout | knn | nuees | vote | svmmlp | pr | echelle | sousensembles | extensions | ui (défaut : tout)
+ *   --images DIR      images PGM des vignettes du tableau de bord
+ *   --modele FICHIER  modèle HTML du tableau de bord
  * </pre>
  *
  * <p>Toute la sortie console est également enregistrée dans {@code results/journal.txt}.</p>
@@ -43,6 +46,8 @@ public final class Main {
         Path sortie = Paths.get("results");
         long graine = 42;
         String experience = "tout";
+        Path images = null;
+        Path modele = Paths.get("ui", "modele_tableau_de_bord.html");
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
             switch (a) {
@@ -50,6 +55,8 @@ public final class Main {
                 case "--sortie" -> sortie = Paths.get(valeur(args, ++i, a));
                 case "--graine" -> graine = Long.parseLong(valeur(args, ++i, a));
                 case "--experience" -> experience = valeur(args, ++i, a).toLowerCase(Locale.ROOT);
+                case "--images" -> images = Paths.get(valeur(args, ++i, a));
+                case "--modele" -> modele = Paths.get(valeur(args, ++i, a));
                 case "-h", "--help", "--aide" -> {
                     usage();
                     return;
@@ -60,6 +67,21 @@ public final class Main {
                     System.exit(2);
                 }
             }
+        }
+
+        if (images == null) {
+            images = dossierImagesParDefaut(donnees);
+        }
+        // Mode « ui » : régénère seulement le tableau de bord à partir des CSV existants.
+        if (experience.equals("ui")) {
+            try {
+                Path p = TableauDeBord.generer(modele, sortie, images);
+                System.out.println("Tableau de bord : " + p.toAbsolutePath().normalize());
+            } catch (IOException e) {
+                System.err.println("Erreur : " + e.getMessage());
+                System.exit(1);
+            }
+            return;
         }
 
         // Duplication de la sortie console dans un journal.
@@ -86,12 +108,24 @@ public final class Main {
                 ExperienceVote.executer(ctx);
                 connue = true;
             }
+            if (tout || experience.equals("svmmlp")) {
+                ExperienceSvmMlp.executer(ctx);
+                connue = true;
+            }
             if (tout || experience.equals("pr")) {
                 ExperiencePrecisionRappel.executer(ctx);
                 connue = true;
             }
             if (tout || experience.equals("echelle")) {
                 ExperienceEchelle.executer(ctx);
+                connue = true;
+            }
+            if (tout || experience.equals("sousensembles")) {
+                ExperienceSousEnsembles.executer(ctx);
+                connue = true;
+            }
+            if (tout || experience.equals("extensions")) {
+                ExperienceExtensions.executer(ctx);
                 connue = true;
             }
             if (!connue) {
@@ -104,12 +138,38 @@ public final class Main {
                     (System.nanoTime() - debut) / 1e9, sortie.toAbsolutePath().normalize()));
             System.out.flush();
             Files.write(sortie.resolve("journal.txt"), journal.toByteArray());
+            genererTableauDeBord(modele, sortie, images, console);
         } catch (IOException e) {
             System.err.println("Erreur : " + e.getMessage());
             System.exit(1);
         } finally {
             System.setOut(console);
         }
+    }
+
+    /**
+     * Génère results/tableau_de_bord.html après les expériences ; un échec (modèle absent…)
+     * n'interrompt pas le programme, les CSV restant disponibles.
+     */
+    private static void genererTableauDeBord(Path modele, Path sortie, Path images, PrintStream console) {
+        try {
+            Path p = TableauDeBord.generer(modele, sortie, images);
+            console.println("Tableau de bord : " + p.toAbsolutePath().normalize());
+        } catch (IOException e) {
+            console.println("[Avertissement] tableau de bord non genere : " + e.getMessage());
+        }
+    }
+
+    /**
+     * Dossier des images PGM par défaut : {@code =Corpus/pgm} à côté du dossier des signatures
+     * (ex. exemples/=Corpus/pgm), sinon {@code exemples/=Corpus/pgm}.
+     */
+    private static Path dossierImagesParDefaut(Path donnees) {
+        Path parent = donnees.toAbsolutePath().normalize().getParent();
+        if (parent != null && Files.isDirectory(parent.resolve("=Corpus").resolve("pgm"))) {
+            return parent.resolve("=Corpus").resolve("pgm");
+        }
+        return Paths.get("exemples", "=Corpus", "pgm");
     }
 
     /** Affiche un résumé de la base chargée. */
@@ -155,7 +215,10 @@ public final class Main {
                   --donnees DIR     dossier des signatures (defaut : exemples/=Signatures)
                   --sortie DIR      dossier des resultats CSV (defaut : results)
                   --graine N        graine aleatoire (defaut : 42)
-                  --experience X    tout | knn | nuees | vote | pr | echelle (defaut : tout)
+                  --experience X    tout | knn | nuees | vote | svmmlp | pr | echelle | sousensembles | extensions | ui (defaut : tout)
+                                    ui = regenere seulement results/tableau_de_bord.html
+                  --images DIR      images PGM pour les vignettes (defaut : exemples/=Corpus/pgm)
+                  --modele FICHIER  modele HTML (defaut : ui/modele_tableau_de_bord.html)
                 """);
     }
 

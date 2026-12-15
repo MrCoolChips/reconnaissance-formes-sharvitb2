@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SharvitB2 — Tableau de bord</title>
+<!--
+  Modèle du tableau de bord. Ce fichier n'est pas ouvert directement : la classe Java
+  io.TableauDeBord le lit, remplace le marqueur DONNEES par les résultats (CSV de results/)
+  et les vignettes des formes (PGM converties en PNG), puis écrit results/tableau_de_bord.html,
+  un fichier autonome (aucune dépendance, fonctionne hors ligne).
+-->
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --surface-2: #f2f2f2;
+  --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --ring: rgba(11,11,11,0.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --o1: #84b9f3; --o2: #2370cd; --o3: #0e3d7e;
+  --good: #006c10; --critical: #dc3c3d;
+  --heat: #cce3fd,#b6d5f8,#9dc8f7,#84b9f3,#6aabf1,#519ced,#338ced,#257de0,#2370cd,#1b64be,#1757ac,#0f4a96,#0e3d7e;
+  --shape-filter: none; --thumb-bg: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --surface-2: #232323;
+    --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --ring: rgba(255,255,255,0.10);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    --o1: #0f4a96; --o2: #338ced; --o3: #b6d5f8;
+    --good: #53c556; --critical: #eb6263;
+    --heat: #1e2733,#0e3d7e,#0f4a96,#1757ac,#1b64be,#2370cd,#257de0,#338ced,#519ced,#6aabf1,#84b9f3,#9dc8f7,#b6d5f8;
+    --shape-filter: invert(1); --thumb-bg: #000000;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --surface-2: #232323;
+  --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+  --ring: rgba(255,255,255,0.10);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+  --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+  --o1: #0f4a96; --o2: #338ced; --o3: #b6d5f8;
+  --good: #53c556; --critical: #eb6263;
+  --heat: #1e2733,#0e3d7e,#0f4a96,#1757ac,#1b64be,#2370cd,#257de0,#338ced,#519ced,#6aabf1,#84b9f3,#9dc8f7,#b6d5f8;
+  --shape-filter: invert(1); --thumb-bg: #000000;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 20px 28px 0; display: flex; align-items: flex-start; gap: 16px; }
+header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+header p { margin: 2px 0 0; color: var(--ink-2); font-size: 13px; }
+header .spacer { flex: 1; }
+button, select { font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--ring); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+button:hover, select:hover { background: var(--surface-2); }
+nav { display: flex; gap: 4px; padding: 14px 28px 0; flex-wrap: wrap; border-bottom: 1px solid var(--grid); }
+nav button { border: 0; border-radius: 8px 8px 0 0; background: transparent; color: var(--ink-2);
+  padding: 8px 12px; border-bottom: 2px solid transparent; }
+nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+main { padding: 20px 28px 40px; max-width: 1280px; }
+section[hidden] { display: none; }
+.lead { color: var(--ink-2); margin: 0 0 16px; max-width: 900px; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px; min-width: 0; }
+.card.wide { grid-column: 1 / -1; }
+.card h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.card .sub { margin: 2px 0 10px; color: var(--ink-2); font-size: 12.5px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
+.tiles { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; }
+.tile .k { color: var(--ink-2); font-size: 12.5px; }
+.tile .v { font-size: 30px; font-weight: 600; margin-top: 2px; }
+.tile .d { color: var(--ink-2); font-size: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ink-2); margin: 0 0 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { flex: none; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; overflow: visible; }
+.axis text, .tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.axis-title { fill: var(--ink-2); font-size: 11.5px; }
+#tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px; font-size: 12.5px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; max-width: 320px; }
+#tip b { font-weight: 600; }
+#tip .row { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+#tip .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+#tip .num { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--ink-2); font-weight: 500; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+details { margin-top: 10px; }
+details summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
+.gallery { display: grid; grid-template-columns: 48px repeat(12, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.gallery .lbl { color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.thumb { background: var(--thumb-bg); border-radius: 6px; border: 1px solid var(--ring); aspect-ratio: 1; display: flex;
+  align-items: center; justify-content: center; cursor: pointer; padding: 3px; }
+.thumb img { max-width: 100%; max-height: 100%; image-rendering: auto; filter: var(--shape-filter); }
+.thumb:hover, .thumb.sel { outline: 2px solid var(--s1); outline-offset: 1px; }
+.thumb.err { box-shadow: inset 0 0 0 2px var(--critical); }
+.detail { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.detail .big { width: 140px; }
+.chip { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--ring); border-radius: 999px;
+  padding: 1px 8px; font-size: 12px; margin: 2px 4px 2px 0; font-variant-numeric: tabular-nums; }
+.ok { color: var(--good); } .ko { color: var(--critical); }
+.errs { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.err-card { display: flex; gap: 10px; border: 1px solid var(--ring); border-radius: 10px; padding: 8px; }
+.err-card .thumb { width: 64px; flex: none; }
+.err-card > div:nth-child(2) { flex: 1; min-width: 0; }
+.muted { color: var(--ink-2); }
+.heat td { text-align: center; border: 2px solid var(--surface); border-radius: 4px; min-width: 38px;
+  font-variant-numeric: tabular-nums; }
+.heat th { text-align: center; }
+.note { font-size: 12.5px; color: var(--ink-2); margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>SharvitB2 — reconnaissance des formes</h1>
+    <p id="genere"></p>
+  </div>
+  <div class="spacer"></div>
+  <button id="theme" title="Basculer clair / sombre">Thème</button>
+</header>
+<nav id="tabs" role="tablist"></nav>
+<main>
+  <section data-tab="Vue d'ensemble">
+    <p class="lead">Résultats des expériences du projet : k-PPV (2.a), nuées dynamiques (2.b), vote majoritaire (2.c),
+      SVM et MLP (2.d), courbes précision/rappel (3.c), protocoles (4.a) et passage à 12 / 18 classes (4.b).</p>
+    <div class="tiles" id="tiles"></div>
+    <div class="grid">
+      <div class="card wide"><h2>Taux de reconnaissance sur 18 classes (216 formes)</h2>
+        <p class="sub">LOOCV pour les approches supervisées ; k-means : meilleure configuration, groupes associés aux classes par l'algorithme hongrois.</p>
+        <div class="chart" id="c-hero"></div></div>
+    </div>
+  </section>
+
+  <section data-tab="Base">
+    <p class="lead">Les 18 classes × 12 échantillons. Cliquez une forme pour voir les décisions des cinq méthodes
+      (vote majoritaire, LOOCV). Les formes encadrées en rouge sont mal classées par le vote sur 18 classes.</p>
+    <div class="grid">
+      <div class="card wide"><h2 id="detail-titre">Détail d'un échantillon</h2>
+        <p class="sub">Choisissez une forme ci-dessous.</p><div id="detail"></div></div>
+      <div class="card wide"><h2>Galerie</h2><p class="sub">Classe Sxx en ligne, échantillon Nyyy en colonne.</p>
+        <div class="gallery" id="gallery"></div></div>
+    </div>
+  </section>
+
+  <section data-tab="k-PPV">
+    <p class="lead">Approche 2.a : taux de reconnaissance en leave-one-out sur 6 classes selon k, la distance et la normalisation.</p>
+    <div class="grid">
+      <div class="card"><h2>T_reco en fonction de k</h2><p class="sub">6 classes, LOOCV</p>
+        <div class="filters">Distance <select id="knn-dist"></select> Normalisation <select id="knn-norm"></select></div>
+        <div class="chart" id="c-knn"></div></div>
+      <div class="card"><h2>Matrice de confusion</h2><p class="sub">Configuration retenue par méthode</p>
+        <div id="w-knn"></div></div>
+      <div class="card wide"><h2>Configurations retenues</h2><div class="scroll" id="t-knn"></div></div>
+    </div>
+  </section>
+
+  <section data-tab="k-means">
+    <p class="lead">Approche 2.b (non supervisée) : k = nombre de classes, 30 initialisations. Le taux de reconnaissance est
+      obtenu en associant chaque groupe à une classe (algorithme hongrois).</p>
+    <div class="grid">
+      <div class="card wide"><h2>T_reco par représentation</h2>
+        <div class="filters">Normalisation <select id="km-norm"></select> Initialisation <select id="km-init"></select></div>
+        <div class="chart" id="c-km"></div></div>
+      <div class="card"><h2>Matrice de confusion (6 classes)</h2><div id="w-km"></div></div>
+      <div class="card"><h2>Détail</h2><div class="scroll" id="t-km"></div></div>
+    </div>
+  </section>
+
+  <section data-tab="Vote">
+    <p class="lead">Approche 2.c : vote majoritaire des cinq k-PPV (une méthode chacun).</p>
+    <div class="grid">
+      <div class="card"><h2>Nombre de méthodes correctes par échantillon</h2><p class="sub">Part des échantillons, LOOCV</p>
+        <div class="chart" id="c-vote"></div></div>
+      <div class="card"><h2>Matrice de confusion (6 classes)</h2><div id="w-vote"></div></div>
+      <div class="card wide"><h2>Erreurs du vote sur 18 classes</h2>
+        <p class="sub">Forme mal classée, classe décidée et vote de chaque méthode.</p><div class="errs" id="errs"></div></div>
+    </div>
+  </section>
+
+  <section data-tab="SVM / MLP">
+    <p class="lead">Approche 2.d (facultative) : SVM (SMO, un contre un) et MLP (une couche cachée, Adam), sur chaque
+      méthode et sur la concaténation des cinq descripteurs (CONCAT).</p>
+    <div class="grid">
+      <div class="card wide"><h2>Grille d'hyperparamètres</h2><p class="sub">T_reco LOOCV, 6 classes</p>
+        <div class="filters">Famille <select id="sm-fam"></select></div>
+        <div class="scroll" id="h-sm"></div></div>
+      <div class="card"><h2>Matrice de confusion (6 classes)</h2><div id="w-sm"></div></div>
+      <div class="card"><h2>Configurations retenues</h2><div class="scroll" id="t-sm"></div></div>
+    </div>
+  </section>
+
+  <section data-tab="Précision / rappel">
+    <p class="lead">Étape 3.c : courbes précision/rappel avec K = 12 et AUC (règle des trapèzes).
+      Mode « recherche » : chaque forme interroge la base ; mode « scores » : classement par score de classe.</p>
+    <div class="grid">
+      <div class="card wide"><h2>Courbes P/R (K = 12)</h2>
+        <div class="filters">Classes <select id="pr-nb"></select> Mode <select id="pr-mode"></select></div>
+        <div class="chart" id="c-pr"></div>
+        <details><summary>Voir les AUC</summary><div class="scroll" id="t-pr"></div></details></div>
+    </div>
+  </section>
+
+  <section data-tab="6 / 12 / 18 classes">
+    <p class="lead">Étape 4.b : taux de reconnaissance global (LOOCV) quand le nombre de classes augmente, paramètres
+      figés sur 6 classes.</p>
+    <div class="grid">
+      <div class="card wide"><h2>T_reco selon le nombre de classes</h2>
+        <div class="chart" id="c-ech"></div>
+        <details><summary>Voir toutes les approches</summary><div class="scroll" id="t-ech"></div></details></div>
+    </div>
+    <h2 style="font-size:16px;margin:28px 0 4px">Tous les choix de classes</h2>
+    <p class="lead">Le graphique ci-dessus utilise les <i>premières</i> classes (S01–S06, S01–S12). Ici, chaque approche est
+      évaluée sur <b>tous</b> les sous-ensembles de 6 et de 12 classes parmi 18 (18 564 chacun ; 200 tirés au hasard pour le
+      SVM), paramètres figés. On voit si les premières classes sont représentatives et comment chaque classe se comporte
+      dans un problème plus petit.</p>
+    <div class="filters">Approche <select id="se-app"></select></div>
+    <div class="grid">
+      <div class="card"><h2>T_reco selon le nombre de classes</h2>
+        <p class="sub">Ligne : moyenne sur tous les sous-ensembles · bande : quartiles 25–75 % · pointillé : premières classes</p>
+        <div class="chart" id="c-se"></div></div>
+      <div class="card"><h2>Distribution des taux</h2>
+        <div class="filters">Classes <select id="se-nb"></select></div>
+        <div class="chart" id="c-hist"></div></div>
+      <div class="card wide"><h2>Taux de chaque classe selon la taille du problème</h2>
+        <p class="sub">Taux de reconnaissance des 12 échantillons d'une classe, moyenné sur tous les sous-ensembles qui la contiennent</p>
+        <div class="chart" id="c-cls"></div></div>
+      <div class="card wide"><h2>Résumé</h2><div class="scroll" id="t-se"></div>
+        <p class="note">Centile : rang des premières classes dans la distribution (90 = elles font mieux que 90 % des choix possibles).</p></div>
+    </div>
+  </section>
+
+  <section data-tab="Protocoles">
+    <p class="lead">Étape 4.a : LOOCV et K plis stratifiés (×10 mélanges). Moins d'échantillons d'apprentissage → taux
+      plus bas et plus variable. Le survol donne l'écart-type et l'intervalle min – max.</p>
+    <div class="grid">
+      <div class="card"><h2>k-PPV par méthode</h2><p class="sub">T_reco moyen selon la taille de l'apprentissage</p>
+        <div class="chart" id="c-prot1"></div></div>
+      <div class="card"><h2>Vote, SVM et MLP</h2><p class="sub">Trait plein : CONCAT · pointillé : ART seul</p>
+        <div class="chart" id="c-prot2"></div></div>
+    </div>
+  </section>
+
+  <section data-tab="Extensions">
+    <p class="lead">Au-delà du sujet (leave-one-out) : classe de rejet pour le vote, classifieur bayésien gaussien
+      et choix automatique de k par validation imbriquée.</p>
+    <div class="filters">Classes <select id="ext-nb"></select></div>
+    <div class="grid">
+      <div class="card"><h2>Vote avec rejet d'ambiguïté</h2>
+        <p class="sub">La forme est rejetée (classe C0) si moins de s méthodes sur 5 sont d'accord. Fiabilité = T_reco / (1 − T_rej).</p>
+        <div class="chart" id="c-rej"></div></div>
+      <div class="card"><h2>Bayes gaussien naïf vs k-PPV</h2>
+        <p class="sub">Covariance diagonale ; variances propres à chaque classe ou communes à toutes les classes.</p>
+        <div class="chart" id="c-bay"></div></div>
+      <div class="card wide"><h2>Choix automatique de k</h2>
+        <p class="sub">k ∈ {1, 3, 5, 7, 9} choisi à chaque pli par leave-one-out interne sur l'apprentissage seul.</p>
+        <div class="scroll" id="t-kauto"></div></div>
+    </div>
+  </section>
+</main>
+<div id="tip"></div>
+
+<script>
+const DONNEES = /*__DONNEES__*/null;
+</script>
+<script>
+"use strict";
+// ---------------------------------------------------------------- données
+const csvCache = {};
+function parseCsv(text) {
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cur); cur = ""; if (row.length > 1 || row[0] !== "") rows.push(row); row = [];
+    } else cur += c;
+  }
+  if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+  const head = rows.shift() || [];
+  return rows.map(r => Object.fromEntries(head.map((h, i) => {
+    const v = r[i]; const n = Number(v);
+    return [h, v !== "" && !isNaN(n) ? n : v];
+  })));
+}
+function csv(nom) {
+  if (!(nom in csvCache)) {
+    const t = DONNEES && DONNEES.csv[nom];
+    csvCache[nom] = t ? parseCsv(t) : [];
+  }
+  return csvCache[nom];
+}
+function csvBrut(nom) {               // matrices : lignes brutes
+  const t = DONNEES && DONNEES.csv[nom];
+  if (!t) return null;
+  const lignes = t.trim().split(/\r?\n/).map(l => l.split(","));
+  return { cols: lignes[0].slice(1), rows: lignes.slice(1).map(l => ({ nom: l[0], v: l.slice(1).map(Number) })) };
+}
+const num = (v, d = 3) => Number(v).toFixed(d).replace(".", ",");
+const pct = (v, d = 1) => (100 * v).toFixed(d).replace(".", ",") + " %";
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COULEUR = { ART: "--s1", ZRK: "--s2", GFD: "--s3", YNG: "--s4", SA: "--s5", Vote: "--s6", SVM: "--s7", MLP: "--s8" };
+const METHODES = ["ART", "ZRK", "GFD", "YNG", "SA"];
+
+// ---------------------------------------------------------------- utilitaires DOM / SVG
+const NS = "http://www.w3.org/2000/svg";
+function S(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function H(tag, attrs, html) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+}
+function remplirSelect(sel, options, defaut) {
+  sel.innerHTML = "";
+  options.forEach(o => { const opt = H("option", { value: o.v ?? o }, o.t ?? o); sel.appendChild(opt); });
+  if (defaut !== undefined) sel.value = defaut;
+}
+const tip = document.getElementById("tip");
+function montrer(ev, html) {
+  tip.innerHTML = html; tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function cacher() { tip.style.display = "none"; }
+function ligneTip(couleur, nom, valeur, dash) {
+  return `<div class="row"><span class="sw" style="background:${couleur}${dash ? ";opacity:.55" : ""}"></span>${nom}<span class="num">${valeur}</span></div>`;
+}
+function legende(host, series, type) {
+  const lg = H("div", { class: "legend" });
+  series.forEach(s => {
+    const sp = H("span");
+    const sv = S("svg", { width: 18, height: 10 });
+    if (type === "ligne") S("line", { x1: 1, y1: 5, x2: 17, y2: 5, stroke: s.couleur, "stroke-width": 2,
+      "stroke-dasharray": s.dash ? "4 3" : "", "stroke-linecap": "round" }, sv);
+    else S("rect", { x: 4, y: 0, width: 10, height: 10, rx: 2, fill: s.couleur }, sv);
+    sp.appendChild(sv); sp.appendChild(document.createTextNode(s.nom)); lg.appendChild(sp);
+  });
+  host.appendChild(lg);
+}
+function graduations(min, max, n) {
+  const pas0 = (max - min) / n, p = Math.pow(10, Math.floor(Math.log10(pas0)));
+  const pas = [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= pas0) || pas0;
+  const t = []; for (let v = Math.ceil(min / pas - 1e-9) * pas; v <= max + 1e-9; v += pas) t.push(+v.toFixed(10));
+  return t;
+}
+function tableau(host, entete, lignes, numeriques) {
+  const t = H("table");
+  const tr = H("tr"); entete.forEach((h, i) => tr.appendChild(H("th", numeriques && numeriques[i] ? { style: "text-align:right" } : {}, h)));
+  t.appendChild(tr);
+  lignes.forEach(l => {
+    const r = H("tr");
+    l.forEach((v, i) => r.appendChild(H("td", numeriques && numeriques[i] ? { class: "n" } : {}, v)));
+    t.appendChild(r);
+  });
+  host.innerHTML = ""; host.appendChild(t);
+}
+
+// ---------------------------------------------------------------- graphique en lignes
+// opt : { series:[{nom, couleur, dash, points:[{x, y, info}]}], x:{min,max,ticks,fmt,titre}, y:{min,max,fmt,titre}, h }
+function lignes(host, opt) {
+  host.innerHTML = "";
+  legende(host, opt.series, "ligne");
+  const W = Math.max(300, host.clientWidth), Hh = opt.h || 300;
+  const m = { l: 52, r: 18, t: 10, b: 40 };
+  const svg = S("svg", { width: W, height: Hh, role: "img" }, host);
+  const sx = v => m.l + (v - opt.x.min) / (opt.x.max - opt.x.min) * (W - m.l - m.r);
+  const sy = v => Hh - m.b - (v - opt.y.min) / (opt.y.max - opt.y.min) * (Hh - m.t - m.b);
+  const g = S("g", { class: "axis" }, svg);
+  graduations(opt.y.min, opt.y.max, 5).forEach(v => {
+    S("line", { x1: m.l, x2: W - m.r, y1: sy(v), y2: sy(v), stroke: css("--grid") }, g);
+    S("text", { x: m.l - 8, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = opt.y.fmt(v);
+  });
+  S("line", { x1: m.l, x2: W - m.r, y1: Hh - m.b, y2: Hh - m.b, stroke: css("--axis") }, g);
+  (opt.x.ticks || graduations(opt.x.min, opt.x.max, 6)).forEach(v => {
+    S("text", { x: sx(v), y: Hh - m.b + 16, "text-anchor": "middle" }, g).textContent = opt.x.fmt ? opt.x.fmt(v) : v;
+  });
+  if (opt.x.titre) S("text", { class: "axis-title", x: (m.l + W - m.r) / 2, y: Hh - 4, "text-anchor": "middle" }, svg).textContent = opt.x.titre;
+  if (opt.y.titre) S("text", { class: "axis-title", x: -(Hh - m.b + m.t) / 2, y: 12, transform: "rotate(-90)", "text-anchor": "middle" }, svg).textContent = opt.y.titre;
+
+  (opt.bandes || []).forEach(b => {
+    const haut = b.points.map(p => sx(p.x).toFixed(1) + "," + sy(p.hi).toFixed(1));
+    const bas = b.points.slice().reverse().map(p => sx(p.x).toFixed(1) + "," + sy(p.lo).toFixed(1));
+    S("polygon", { points: haut.concat(bas).join(" "), fill: b.couleur, "fill-opacity": 0.16 }, svg);
+  });
+  const repere = S("line", { y1: m.t, y2: Hh - m.b, stroke: css("--axis"), "stroke-dasharray": "3 3", visibility: "hidden" }, svg);
+  opt.series.forEach(s => {
+    const d = s.points.map((p, i) => (i ? "L" : "M") + sx(p.x).toFixed(1) + "," + sy(p.y).toFixed(1)).join("");
+    S("path", { d, fill: "none", stroke: s.couleur, "stroke-width": 2, "stroke-linejoin": "round",
+      "stroke-linecap": "round", "stroke-dasharray": s.dash ? "5 4" : "" }, svg);
+    if (s.points.length <= 20) s.points.forEach(p =>
+      S("circle", { cx: sx(p.x), cy: sy(p.y), r: 3.5, fill: s.couleur, stroke: css("--surface"), "stroke-width": 2 }, svg));
+  });
+  const surbrillance = S("g", {}, svg);
+  const zone = S("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: Hh - m.t - m.b, fill: "transparent" }, svg);
+  zone.addEventListener("mousemove", ev => {
+    const r = svg.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    let best = null, bd = Infinity;
+    opt.series.forEach((s, si) => s.points.forEach((p, pi) => {
+      const dd = Math.hypot(sx(p.x) - mx, (sy(p.y) - my) * 0.6);
+      if (dd < bd) { bd = dd; best = { si, pi, p }; }
+    }));
+    if (!best) return;
+    repere.setAttribute("x1", sx(best.p.x)); repere.setAttribute("x2", sx(best.p.x)); repere.setAttribute("visibility", "visible");
+    surbrillance.innerHTML = "";
+    const s0 = opt.series[best.si];
+    S("circle", { cx: sx(best.p.x), cy: sy(best.p.y), r: 6, fill: s0.couleur, stroke: css("--surface"), "stroke-width": 2 }, surbrillance);
+    let html = `<b>${opt.titreTip ? opt.titreTip(best.p) : (opt.x.fmt ? opt.x.fmt(best.p.x) : best.p.x)}</b>`;
+    opt.series.forEach((s, si) => {
+      const q = opt.parIndice ? s.points[best.pi] : s.points.find(pp => pp.x === best.p.x);
+      if (!q) return;
+      const val = opt.y.fmt(q.y) + (q.info ? ` <span class="muted">${q.info}</span>` : "");
+      const l = ligneTip(s.couleur, si === best.si ? `<b>${s.nom}</b>` : s.nom, val, s.dash);
+      html += l;
+    });
+    montrer(ev, html);
+  });
+  zone.addEventListener("mouseleave", () => { cacher(); repere.setAttribute("visibility", "hidden"); surbrillance.innerHTML = ""; });
+}
+
+// ---------------------------------------------------------------- barres groupées (verticales)
+// opt : { categories:[...], series:[{nom, couleur, valeurs:[...]}], y:{max, fmt, titre}, h }
+function barres(host, opt) {
+  host.innerHTML = "";
+  if (opt.series.length > 1) legende(host, opt.series, "barre");
+  const W = Math.max(300, host.clientWidth), Hh = opt.h || 280;
+  const m = { l: 52, r: 10, t: 10, b: 30 };
+  const svg = S("svg", { width: W, height: Hh }, host);
+  const sy = v => Hh - m.b - v / opt.y.max * (Hh - m.t - m.b);
+  const g = S("g", { class: "axis" }, svg);
+  graduations(0, opt.y.max, 5).forEach(v => {
+    S("line", { x1: m.l, x2: W - m.r, y1: sy(v), y2: sy(v), stroke: css("--grid") }, g);
+    S("text", { x: m.l - 8, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = opt.y.fmt(v);
+  });
+  if (opt.y.titre) S("text", { class: "axis-title", x: -(Hh - m.b + m.t) / 2, y: 12, transform: "rotate(-90)", "text-anchor": "middle" }, svg).textContent = opt.y.titre;
+  const nc = opt.categories.length, ns = opt.series.length;
+  const bande = (W - m.l - m.r) / nc, larg = Math.min(28, (bande * 0.7 - (ns - 1) * 2) / ns);
+  opt.categories.forEach((c, ci) => {
+    const x0 = m.l + ci * bande + (bande - (ns * larg + (ns - 1) * 2)) / 2;
+    S("text", { x: m.l + ci * bande + bande / 2, y: Hh - m.b + 16, "text-anchor": "middle" }, g).textContent = c;
+    opt.series.forEach((s, si) => {
+      const v = s.valeurs[ci]; if (v === undefined || v === null) return;
+      const x = x0 + si * (larg + 2), y = sy(v), h = Math.max(0, Hh - m.b - y), r = Math.min(4, larg / 2, h);
+      S("path", { d: `M${x},${Hh - m.b}V${y + r}Q${x},${y} ${x + r},${y}H${x + larg - r}Q${x + larg},${y} ${x + larg},${y + r}V${Hh - m.b}Z`, fill: s.couleur }, svg);
+      const hit = S("rect", { x: x - 1, y: m.t, width: larg + 2, height: Hh - m.t - m.b, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", ev => montrer(ev, `<b>${c}</b>` +
+        opt.series.map(t => ligneTip(t.couleur, t === s ? `<b>${t.nom}</b>` : t.nom, t.valeurs[ci] == null ? "—" : opt.y.fmt(t.valeurs[ci]))).join("")));
+      hit.addEventListener("mouseleave", cacher);
+    });
+  });
+  S("line", { x1: m.l, x2: W - m.r, y1: Hh - m.b, y2: Hh - m.b, stroke: css("--axis") }, svg);
+}
+
+// ---------------------------------------------------------------- barres horizontales classées
+function barresH(host, items, fmt) {
+  host.innerHTML = "";
+  const W = Math.max(300, host.clientWidth), ligne = 26, m = { l: 190, r: 70, t: 4, b: 4 };
+  const Hh = m.t + m.b + items.length * ligne;
+  const svg = S("svg", { width: W, height: Hh }, host);
+  const sx = v => m.l + v * (W - m.l - m.r);
+  items.forEach((it, i) => {
+    const y = m.t + i * ligne + 5, h = ligne - 10, x1 = sx(it.v), r = Math.min(4, h / 2);
+    S("text", { x: m.l - 10, y: y + h / 2 + 4, "text-anchor": "end", fill: css("--ink"), "font-size": 12.5 }, svg).textContent = it.nom;
+    S("rect", { x: m.l, y, width: W - m.l - m.r, height: h, rx: 3, fill: css("--surface-2") }, svg);
+    S("path", { d: `M${m.l},${y}H${x1 - r}Q${x1},${y} ${x1},${y + r}V${y + h - r}Q${x1},${y + h} ${x1 - r},${y + h}H${m.l}Z`,
+      fill: it.couleur || css("--s1"), opacity: it.attenue ? 0.55 : 1 }, svg);
+    S("text", { x: x1 + 8, y: y + h / 2 + 4, fill: css("--ink"), "font-size": 12.5, "font-variant-numeric": "tabular-nums" }, svg).textContent = fmt(it.v);
+    const hit = S("rect", { x: 0, y: y - 4, width: W, height: ligne, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", ev => montrer(ev, `<b>${it.nom}</b><div>${it.detail || ""}</div><div>T_reco : ${fmt(it.v)}</div>`));
+    hit.addEventListener("mouseleave", cacher);
+  });
+}
+
+// ---------------------------------------------------------------- cartes de chaleur
+function rampe() { return css("--heat").split(",").map(s => s.trim()); }
+function encre(hex) {
+  const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return lum < 0.55 ? "#ffffff" : "#191919";
+}
+function couleurChaleur(t) {
+  const r = rampe(); return r[Math.max(0, Math.min(r.length - 1, Math.round(t * (r.length - 1))))];
+}
+// matrice de confusion à partir d'un CSV « verite\estimee,S01,... »
+function confusion(host, nomCsv) {
+  host.innerHTML = "";
+  const m = csvBrut(nomCsv);
+  if (!m) { host.textContent = "Fichier absent : " + nomCsv; return; }
+  const max = Math.max(...m.rows.flatMap(r => r.v));
+  const t = H("table", { class: "heat" });
+  const tr = H("tr"); tr.appendChild(H("th", {}, "vérité ↓ / estimée →")); m.cols.forEach(c => tr.appendChild(H("th", {}, c)));
+  tr.appendChild(H("th", {}, "R_i")); t.appendChild(tr);
+  let diag = 0, tot = 0;
+  m.rows.forEach((r, i) => {
+    const row = H("tr"); row.appendChild(H("th", {}, r.nom));
+    const somme = r.v.reduce((a, b) => a + b, 0);
+    r.v.forEach((v, j) => {
+      tot += v; if (i === j) diag += v;
+      const bg = v ? couleurChaleur(0.25 + 0.75 * v / max) : css("--surface-2");
+      const td = H("td", { style: `background:${bg};color:${v ? encre(bg) : css("--ink-2")}` }, v ? v : "·");
+      td.addEventListener("mousemove", ev => montrer(ev, `<b>${r.nom} → ${m.cols[j]}</b><div>${v} échantillon(s)</div>`));
+      td.addEventListener("mouseleave", cacher);
+      row.appendChild(td);
+    });
+    row.appendChild(H("td", { class: "n" }, somme ? (r.v[i] / somme).toFixed(2).replace(".", ",") : "—"));
+    t.appendChild(row);
+  });
+  host.appendChild(H("div", { class: "scroll" })).appendChild(t);
+  host.appendChild(H("div", { class: "note" }, `T_reco = <b>${pct(diag / tot)}</b> · ${diag} / ${tot} bien classés`));
+}
+function widgetConfusion(host, choix) {
+  host.innerHTML = "";
+  const f = H("div", { class: "filters" }); const sel = H("select"); f.appendChild(sel); host.appendChild(f);
+  const zone = H("div"); host.appendChild(zone);
+  const dispo = choix.filter(c => DONNEES.csv[c.v]);
+  remplirSelect(sel, dispo);
+  sel.onchange = () => confusion(zone, sel.value);
+  if (dispo.length) confusion(zone, dispo[0].v);
+}
+
+// ---------------------------------------------------------------- vignettes et votes
+function vignette(id, cls) {
+  const d = H("div", { class: "thumb" + (cls ? " " + cls : ""), title: id });
+  const src = DONNEES.images && DONNEES.images[id];
+  if (src) d.appendChild(H("img", { src, alt: id })); else d.appendChild(H("span", { class: "muted" }, id));
+  return d;
+}
+const idClasse = c => "S" + String(c).padStart(2, "0");
+function votes(texte) {
+  return String(texte).split(/\s+/).filter(Boolean).map(t => { const [m, c] = t.split("="); return { m, c: +c }; });
+}
+function puces(ligne) {
+  return votes(ligne.votes).map(v => {
+    const ok = v.c === ligne.classe_reelle;
+    return `<span class="chip"><span class="${ok ? "ok" : "ko"}">${ok ? "✓" : "✗"}</span>${v.m} → ${idClasse(v.c)}</span>`;
+  }).join("");
+}
+
+// ---------------------------------------------------------------- onglets
+const rendus = {};
+const onglets = [...document.querySelectorAll("section[data-tab]")];
+const nav = document.getElementById("tabs");
+let courant = null;
+onglets.forEach((s, i) => {
+  const b = H("button", { role: "tab", "aria-selected": "false" }, s.dataset.tab);
+  b.onclick = () => ouvrir(s.dataset.tab);
+  nav.appendChild(b);
+});
+function ouvrir(nom) {
+  courant = nom;
+  onglets.forEach(s => s.hidden = s.dataset.tab !== nom);
+  [...nav.children].forEach(b => b.setAttribute("aria-selected", b.textContent === nom));
+  if (rendus[nom]) rendus[nom]();
+  history.replaceState(null, "", "#" + encodeURIComponent(nom));
+}
+let minuteur; addEventListener("resize", () => { clearTimeout(minuteur); minuteur = setTimeout(() => rendus[courant] && rendus[courant](), 120); });
+// Les couleurs sont lues dans les variables CSS au moment du dessin : tout changement de
+// thème (bouton ou réglage du système) impose de redessiner, y compris les matrices.
+function rafraichir() {
+  knnInit = kmInit = voteInit = false;
+  const w = document.getElementById("w-sm"); if (w) delete w.dataset.fam;
+  rendus[courant] && rendus[courant]();
+}
+document.getElementById("theme").onclick = () => {
+  const r = document.documentElement;
+  const sombre = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = sombre ? "light" : "dark";
+  rafraichir();
+};
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => rafraichir());
+
+// ================================================================ Vue d'ensemble
+function courtKnn(a) { return a.replace(/^kPPV-(\w+).*$/, "k-PPV $1"); }
+rendus["Vue d'ensemble"] = () => {
+  const items = [];
+  csv("echelle_6_12_18").filter(r => r.nb_classes === 18).forEach(r => {
+    const vote = r.approche.startsWith("Vote");
+    items.push({ nom: vote ? (r.approche === "VotePondere" ? "Vote pondéré" : "Vote simple") : courtKnn(r.approche),
+      v: r.T_reco_LOOCV, detail: r.approche });
+  });
+  csv("svm_mlp_echelle_6_12_18").filter(r => r.nb_classes === 18).forEach(r =>
+    items.push({ nom: r.approche.replace("-", " "), v: r.T_reco_LOOCV, detail: r.config }));
+  const km = csv("kmeans_resultats").filter(r => r.nb_classes === 18);
+  if (km.length) {
+    const b = km.reduce((a, r) => r.T_reco_hongrois > a.T_reco_hongrois ? r : a);
+    items.push({ nom: "k-means " + b.representation, v: b.T_reco_hongrois, attenue: true,
+      detail: `non supervisé · ${b.normalisation.toLowerCase()} · ${b.initialisation.toLowerCase()}` });
+  }
+  items.sort((a, b) => b.v - a.v);
+  barresH(document.getElementById("c-hero"), items, v => pct(v));
+
+  const tiles = document.getElementById("tiles"); tiles.innerHTML = "";
+  const meil = items[0] || { nom: "—", v: 0 };
+  const vote = items.find(i => i.nom === "Vote pondéré");
+  const knn = items.filter(i => i.nom.startsWith("k-PPV"))[0];
+  const kmb = items.find(i => i.nom.startsWith("k-means"));
+  [["Base", "216", "18 classes × 12 formes · 5 descripteurs"],
+   ["Meilleur T_reco (18 classes)", meil ? pct(meil.v) : "—", meil.nom],
+   ["Vote majoritaire (18 classes)", vote ? pct(vote.v) : "—", "5 k-PPV, LOOCV"],
+   ["Meilleure méthode seule", knn ? pct(knn.v) : "—", knn ? knn.nom : ""],
+   ["k-means (non supervisé)", kmb ? pct(kmb.v) : "—", kmb ? kmb.nom : ""]
+  ].forEach(([k, v, d]) => tiles.appendChild(H("div", { class: "tile" }, `<div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div>`)));
+};
+
+// ================================================================ Base
+let selection = null;
+rendus["Base"] = () => {
+  const gal = document.getElementById("gallery");
+  if (gal.childElementCount) return;
+  const erreurs = new Set(csv("vote_details_votes_18classes").filter(r => r.correct === 0).map(r => r.echantillon));
+  for (let c = 1; c <= 18; c++) {
+    gal.appendChild(H("div", { class: "lbl" }, idClasse(c)));
+    for (let n = 1; n <= 12; n++) {
+      const id = `${idClasse(c)}N${String(n).padStart(3, "0")}`;
+      const v = vignette(id, erreurs.has(id) ? "err" : "");
+      v.onclick = () => { if (selection) selection.classList.remove("sel"); selection = v; v.classList.add("sel"); detail(id); };
+      gal.appendChild(v);
+    }
+  }
+  detail("S01N002");
+};
+function detail(id) {
+  document.getElementById("detail-titre").textContent = "Détail de " + id;
+  const host = document.getElementById("detail"); host.innerHTML = "";
+  const box = H("div", { class: "detail" });
+  const big = vignette(id); big.classList.add("big"); box.appendChild(big);
+  const info = H("div");
+  [6, 12, 18].forEach(nb => {
+    const r = csv(`vote_details_votes_${nb}classes`).find(x => x.echantillon === id);
+    if (r) {
+      const ok = r.correct === 1;
+      info.appendChild(H("p", {}, `<b>${nb} classes</b> — vote : <span class="${ok ? "ok" : "ko"}">${ok ? "✓" : "✗"} ${idClasse(r.decision)}</span>
+        ${r.egalite === "oui" ? '<span class="muted">(égalité)</span>' : ""}<br>${puces(r)}`));
+      return;
+    }
+    // Classe hors des nb premières : part des problèmes à nb classes (contenant sa classe)
+    // où la forme est bien reconnue, pour le vote et chaque méthode.
+    const pe = csv("sous_ensembles_par_echantillon").filter(x => x.echantillon === id && x.nb_classes === nb);
+    const ordre = ["VoteSimple", ...METHODES.map(m => "kPPV-" + m)];
+    const lignesPe = ordre.map(a => pe.find(x => x.approche === a)).filter(Boolean);
+    if (!lignesPe.length) { info.appendChild(H("p", { class: "muted" }, `${nb} classes : hors du sous-ensemble`)); return; }
+    const chip = x => {
+      const ic = x.taux === 1 ? "<span class='ok'>✓</span>" : x.taux === 0 ? "<span class='ko'>✗</span>" : "<span class='muted'>◐</span>";
+      return `<span class="chip" title="${x.nb_corrects} / ${x.nb_sous_ensembles} problèmes${x.erreur_principale !== "" ? " · erreur la plus fréquente : " + idClasse(x.erreur_principale) : ""}">${ic}${x.approche.replace("kPPV-", "")} ${pct(x.taux, 0)}</span>`;
+    };
+    const vote = lignesPe[0].approche === "VoteSimple" ? lignesPe[0] : null;
+    info.appendChild(H("p", {}, `<b>${nb} classes</b> <span class="muted">(tous les choix de ${nb} classes contenant ${idClasse(+id.slice(1, 3))})</span>
+      ${vote ? `— vote : bien reconnue dans ${pct(vote.taux, 0)} des cas` : ""}<br>${lignesPe.filter(x => x !== vote).map(chip).join("")}`));
+  });
+  box.appendChild(info); host.appendChild(box);
+}
+
+// ================================================================ k-PPV
+(() => {
+  const d = document.getElementById("knn-dist"), n = document.getElementById("knn-norm");
+  remplirSelect(d, ["L1", "L2"], "L1");
+  remplirSelect(n, [{ v: "AUCUNE", t: "aucune" }, { v: "ZSCORE", t: "z-score" }], "AUCUNE");
+  d.onchange = n.onchange = () => rendus["k-PPV"]();
+})();
+let knnInit = false;
+rendus["k-PPV"] = () => {
+  const dist = document.getElementById("knn-dist").value, norm = document.getElementById("knn-norm").value;
+  const g = csv("knn_grille_6classes").filter(r => r.distance === dist && r.normalisation === norm);
+  const series = METHODES.map(m => ({ nom: m, couleur: css(COULEUR[m]),
+    points: g.filter(r => r.methode === m).sort((a, b) => a.k - b.k).map(r => ({ x: r.k, y: r.T_reco })) }));
+  const ymin = Math.min(...g.map(r => r.T_reco));
+  lignes(document.getElementById("c-knn"), { series,
+    x: { min: 1, max: 11, ticks: [1, 3, 5, 7, 9, 11], titre: "k (nombre de voisins)" },
+    y: { min: Math.floor((ymin - 0.02) * 20) / 20, max: 1, fmt: v => pct(v, 0), titre: "T_reco" },
+    titreTip: p => "k = " + p.x });
+  const res = csv("knn_resume_6classes");
+  tableau(document.getElementById("t-knn"), ["Méthode", "k", "Distance", "Normalisation", "T_reco", "P macro", "R macro", "F1 macro"],
+    res.map(r => [r.methode, r.k, r.distance, r.normalisation.toLowerCase(), pct(r.T_reco), num(r.P_macro), num(r.R_macro), num(r.F1_macro)]),
+    [0, 1, 0, 0, 1, 1, 1, 1]);
+  if (!knnInit) { knnInit = true; widgetConfusion(document.getElementById("w-knn"), METHODES.map(m => ({ v: `knn_${m}_confusion_6classes`, t: "k-PPV " + m }))); }
+};
+
+// ================================================================ k-means
+(() => {
+  const n = document.getElementById("km-norm"), i = document.getElementById("km-init");
+  remplirSelect(n, [{ v: "AUCUNE", t: "aucune" }, { v: "ZSCORE", t: "z-score" }], "AUCUNE");
+  remplirSelect(i, [{ v: "ALEATOIRE", t: "aléatoire" }, { v: "KMEANS_PLUS_PLUS", t: "k-means++" }], "ALEATOIRE");
+  n.onchange = i.onchange = () => rendus["k-means"]();
+})();
+let kmInit = false;
+rendus["k-means"] = () => {
+  const norm = document.getElementById("km-norm").value, init = document.getElementById("km-init").value;
+  const rows = csv("kmeans_resultats").filter(r => r.normalisation === norm && r.initialisation === init);
+  const reps = [...new Set(rows.map(r => r.representation))];
+  const series = [6, 12, 18].map((nb, k) => ({ nom: nb + " classes", couleur: css(["--o1", "--o2", "--o3"][k]),
+    valeurs: reps.map(rep => (rows.find(r => r.representation === rep && r.nb_classes === nb) || {}).T_reco_hongrois) }));
+  barres(document.getElementById("c-km"), { categories: reps, series, y: { max: 1, fmt: v => pct(v, 0), titre: "T_reco (hongrois)" } });
+  tableau(document.getElementById("t-km"), ["Classes", "Représentation", "J", "Itér.", "T_reco", "Pureté"],
+    rows.map(r => [r.nb_classes, r.representation, r.J.toPrecision(4), r.iterations, pct(r.T_reco_hongrois), pct(r.purete)]),
+    [1, 0, 1, 1, 1, 1]);
+  if (!kmInit) {
+    kmInit = true;
+    const choix = [];
+    ["ART", "ZRK", "GFD", "YNG", "SA", "CONCAT"].forEach(rep => ["aucune", "zscore"].forEach(nm =>
+      choix.push({ v: `kmeans_confusion_${rep}_${nm}_6classes`, t: `${rep} · ${nm === "aucune" ? "sans normalisation" : "z-score"}` })));
+    widgetConfusion(document.getElementById("w-km"), choix);
+  }
+};
+
+// ================================================================ Vote
+let voteInit = false;
+rendus["Vote"] = () => {
+  const cats = [0, 1, 2, 3, 4, 5];
+  const series = [6, 12, 18].map((nb, k) => {
+    const rows = csv(`vote_details_votes_${nb}classes`);
+    return { nom: nb + " classes", couleur: css(["--o1", "--o2", "--o3"][k]),
+      valeurs: cats.map(c => rows.length ? rows.filter(r => votes(r.votes).filter(v => v.c === r.classe_reelle).length === c).length / rows.length : null) };
+  });
+  barres(document.getElementById("c-vote"), { categories: cats.map(c => c + " / 5"), series,
+    y: { max: Math.max(0.1, Math.ceil(Math.max(...series.flatMap(s => s.valeurs.filter(v => v != null))) * 10) / 10), fmt: v => pct(v, 0), titre: "part des échantillons" } });
+  if (voteInit) return;
+  voteInit = true;
+  widgetConfusion(document.getElementById("w-vote"), [
+    { v: "vote_VotePondere_confusion_6classes", t: "Vote pondéré" }, { v: "vote_VoteSimple_confusion_6classes", t: "Vote simple" }]);
+  const errs = document.getElementById("errs"); errs.innerHTML = "";
+  const rows = csv("vote_details_votes_18classes").filter(r => r.correct === 0);
+  if (!rows.length) errs.appendChild(H("p", { class: "muted" }, "Aucune erreur."));
+  rows.forEach(r => {
+    const c = H("div", { class: "err-card" });
+    c.appendChild(vignette(r.echantillon));
+    const decide = `${idClasse(r.decision)}N001`;
+    const autre = vignette(decide); autre.title = "Exemple de la classe décidée " + idClasse(r.decision);
+    c.appendChild(H("div", {}, `<b>${r.echantillon}</b><br><span class="ko">✗ décidé ${idClasse(r.decision)}</span>
+      <span class="muted">(vrai ${idClasse(r.classe_reelle)})</span><br>${puces(r)}`));
+    const col = H("div", { style: "width:64px;flex:none;text-align:center" });
+    col.appendChild(autre); col.appendChild(H("div", { class: "muted", style: "font-size:11px" }, "classe " + idClasse(r.decision)));
+    c.appendChild(col);
+    errs.appendChild(c);
+  });
+};
+
+// ================================================================ SVM / MLP
+(() => {
+  const f = document.getElementById("sm-fam");
+  remplirSelect(f, ["SVM", "MLP"], "SVM");
+  f.onchange = () => rendus["SVM / MLP"]();
+})();
+let smInit = false;
+rendus["SVM / MLP"] = () => {
+  const fam = document.getElementById("sm-fam").value;
+  const g = csv("svm_mlp_grille_6classes").filter(r => r.famille === fam);
+  const reps = [...new Set(g.map(r => r.representation))], cfgs = [...new Set(g.map(r => r.config))];
+  const retenues = new Set(csv("svm_mlp_resume_6classes").filter(r => r.famille === fam).map(r => r.representation + "|" + r.config));
+  const min = Math.min(...g.map(r => r.T_reco));
+  const t = H("table", { class: "heat" });
+  const tr = H("tr"); tr.appendChild(H("th", { style: "text-align:left" }, "configuration")); reps.forEach(r => tr.appendChild(H("th", {}, r))); t.appendChild(tr);
+  cfgs.forEach(c => {
+    const row = H("tr"); row.appendChild(H("th", { style: "text-align:left" }, c));
+    reps.forEach(rep => {
+      const r = g.find(x => x.representation === rep && x.config === c);
+      const v = r ? r.T_reco : null;
+      const bg = v == null ? css("--surface-2") : couleurChaleur(min < 1 ? (v - min) / (1 - min) : 1);
+      const ret = retenues.has(rep + "|" + c);
+      const td = H("td", { style: `background:${bg};color:${encre(bg)};${ret ? "outline:2px solid " + css("--ink") + ";outline-offset:-3px;font-weight:600" : ""}` },
+        v == null ? "—" : (100 * v).toFixed(1));
+      td.addEventListener("mousemove", ev => montrer(ev, `<b>${fam} · ${rep}</b><div>${c}</div><div>T_reco : ${v == null ? "—" : pct(v)}</div>` +
+        (r ? `<div class="muted">F1 macro ${num(r.F1_macro)} · ${r.duree_ms.toFixed(0)} ms</div>` : "") + (ret ? "<div>✓ configuration retenue</div>" : "")));
+      td.addEventListener("mouseleave", cacher);
+      row.appendChild(td);
+    });
+    t.appendChild(row);
+  });
+  const h = document.getElementById("h-sm"); h.innerHTML = ""; h.appendChild(t);
+  h.appendChild(H("div", { class: "note" }, "Valeurs en %. Encadré : configuration retenue (meilleur T_reco, la plus simple en cas d'égalité). Plus foncé = meilleur."));
+  const res = csv("svm_mlp_resume_6classes").filter(r => r.famille === fam);
+  tableau(document.getElementById("t-sm"), ["Représentation", "Config", "T_reco", "F1 macro", "ms"],
+    res.map(r => [r.representation, r.config, pct(r.T_reco), num(r.F1_macro), r.duree_ms.toFixed(0)]), [0, 0, 1, 1, 1]);
+  const w = document.getElementById("w-sm");
+  if (w.dataset.fam !== fam) {
+    w.dataset.fam = fam;
+    widgetConfusion(w, ["CONCAT", ...METHODES].map(r => ({ v: `${fam.toLowerCase()}_confusion_${r}_6classes`, t: `${fam} ${r}` })));
+  }
+};
+
+// ================================================================ Précision / rappel
+(() => {
+  const nb = document.getElementById("pr-nb"), mode = document.getElementById("pr-mode");
+  remplirSelect(nb, [6, 12, 18], 6);
+  remplirSelect(mode, [{ v: "recherche", t: "recherche" }, { v: "scores", t: "scores de classe" }], "recherche");
+  nb.onchange = mode.onchange = () => rendus["Précision / rappel"]();
+})();
+rendus["Précision / rappel"] = () => {
+  const nb = +document.getElementById("pr-nb").value, mode = document.getElementById("pr-mode").value;
+  const rows = csv("pr_courbes").filter(r => r.nb_classes === nb && r.mode === mode);
+  const auc = csv("pr_auc");
+  const appr = [...new Set(rows.map(r => r.approche))];
+  const series = appr.map(a => {
+    const cle = a === "Vote" ? "Vote" : a.replace("kPPV-", "");
+    const au = auc.find(r => r.nb_classes === nb && r.mode === mode && r.approche === a);
+    return { nom: (a === "Vote" ? "Vote" : "k-PPV " + cle) + (au ? ` (AUC ${au.AUC.toFixed(3).replace(".", ",")})` : ""),
+      couleur: css(COULEUR[cle] || "--s1"),
+      points: rows.filter(r => r.approche === a).sort((x, y) => x.i - y.i).map(r => ({ x: r.rappel, y: r.precision, i: r.i })) };
+  });
+  const ymin = Math.min(...rows.map(r => r.precision));
+  lignes(document.getElementById("c-pr"), { series, parIndice: true, h: 340,
+    x: { min: 0, max: 1, fmt: v => v.toFixed(1).replace(".", ","), titre: "Rappel" },
+    y: { min: Math.max(0, Math.floor((ymin - 0.02) * 10) / 10), max: 1, fmt: v => v.toFixed(2).replace(".", ","), titre: "Précision" },
+    titreTip: p => `i = ${p.i} (rappel ${p.x.toFixed(3).replace(".", ",")})` });
+  const appAll = [...new Set(auc.map(r => r.approche))];
+  tableau(document.getElementById("t-pr"), ["Approche", "Mode", "AUC 6 cl.", "AUC 12 cl.", "AUC 18 cl."],
+    ["recherche", "scores"].flatMap(md => appAll.map(a => [a, md, ...[6, 12, 18].map(n => {
+      const r = auc.find(x => x.approche === a && x.mode === md && x.nb_classes === n); return r ? num(r.AUC, 4) : "—"; })])),
+    [0, 0, 1, 1, 1]);
+};
+
+// ================================================================ 6 / 12 / 18
+rendus["6 / 12 / 18 classes"] = () => {
+  const e = csv("echelle_6_12_18"), sm = csv("svm_mlp_echelle_6_12_18");
+  const pts = (rows, f) => rows.filter(f).sort((a, b) => a.nb_classes - b.nb_classes).map(r => ({ x: r.nb_classes, y: r.T_reco_LOOCV }));
+  const series = METHODES.map(m => ({ nom: "k-PPV " + m, couleur: css(COULEUR[m]), points: pts(e, r => r.approche.startsWith("kPPV-" + m + " ")) }));
+  series.push({ nom: "Vote pondéré", couleur: css("--s6"), points: pts(e, r => r.approche === "VotePondere") });
+  series.push({ nom: "SVM CONCAT", couleur: css("--s7"), points: pts(sm, r => r.approche === "SVM-CONCAT") });
+  series.push({ nom: "MLP CONCAT", couleur: css("--s8"), points: pts(sm, r => r.approche === "MLP-CONCAT") });
+  const tous = series.flatMap(s => s.points.map(p => p.y));
+  lignes(document.getElementById("c-ech"), { series: series.filter(s => s.points.length), h: 340,
+    x: { min: 6, max: 18, ticks: [6, 12, 18], titre: "Nombre de classes" },
+    y: { min: Math.floor((Math.min(...tous) - 0.02) * 20) / 20, max: 1, fmt: v => pct(v, 0), titre: "T_reco (LOOCV)" },
+    titreTip: p => p.x + " classes" });
+  const lignesT = [];
+  e.forEach(r => lignesT.push([r.approche, r.nb_classes, pct(r.T_reco_LOOCV, 2), pct(r.T_reco_12plis, 2), r.duree_ms_LOOCV.toFixed(1)]));
+  sm.forEach(r => lignesT.push([r.approche + " [" + r.config + "]", r.nb_classes, pct(r.T_reco_LOOCV, 2), "—", r.duree_ms_LOOCV.toFixed(1)]));
+  tableau(document.getElementById("t-ech"), ["Approche", "Classes", "T_reco LOOCV", "T_reco 12 plis", "ms LOOCV"], lignesT, [0, 1, 1, 1, 1]);
+  rendreSousEnsembles();
+};
+
+// ---------------------------------------------------------------- histogramme à axe numérique
+// opt : { valeurs:[{x, n}], couleur, largeur, x:{min,max,fmt,titre}, reperes:[{x, nom, dash}] }
+function histogramme(host, opt) {
+  host.innerHTML = "";
+  const W = Math.max(300, host.clientWidth), Hh = 260, m = { l: 52, r: 14, t: 22, b: 40 };
+  const svg = S("svg", { width: W, height: Hh }, host);
+  const ymax = Math.max(...opt.valeurs.map(v => v.n), 1);
+  const sx = v => m.l + (v - opt.x.min) / (opt.x.max - opt.x.min) * (W - m.l - m.r);
+  const sy = v => Hh - m.b - v / ymax * (Hh - m.t - m.b);
+  const g = S("g", { class: "axis" }, svg);
+  graduations(0, ymax, 4).forEach(v => {
+    S("line", { x1: m.l, x2: W - m.r, y1: sy(v), y2: sy(v), stroke: css("--grid") }, g);
+    S("text", { x: m.l - 8, y: sy(v) + 4, "text-anchor": "end" }, g).textContent = v;
+  });
+  graduations(opt.x.min, opt.x.max, 6).forEach(v =>
+    S("text", { x: sx(v), y: Hh - m.b + 16, "text-anchor": "middle" }, g).textContent = opt.x.fmt(v));
+  S("text", { class: "axis-title", x: (m.l + W - m.r) / 2, y: Hh - 4, "text-anchor": "middle" }, svg).textContent = opt.x.titre;
+  S("text", { class: "axis-title", x: -(Hh - m.b + m.t) / 2, y: 12, transform: "rotate(-90)", "text-anchor": "middle" }, svg).textContent = "sous-ensembles";
+  const total = opt.valeurs.reduce((a, v) => a + v.n, 0);
+  const lw = Math.max(2, (sx(opt.x.min + opt.largeur) - sx(opt.x.min)) - 2);
+  opt.valeurs.forEach(v => {
+    const x = sx(v.x) - lw / 2, y = sy(v.n), h = Hh - m.b - y, r = Math.min(3, lw / 2, h);
+    S("path", { d: `M${x},${Hh - m.b}V${y + r}Q${x},${y} ${x + r},${y}H${x + lw - r}Q${x + lw},${y} ${x + lw},${y + r}V${Hh - m.b}Z`, fill: opt.couleur }, svg);
+    const hit = S("rect", { x: x - 1, y: m.t, width: lw + 2, height: Hh - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", ev => montrer(ev, `<b>T_reco = ${pct(v.x)}</b><div>${v.n} sous-ensemble(s) · ${pct(v.n / total)}</div>`));
+    hit.addEventListener("mouseleave", cacher);
+  });
+  S("line", { x1: m.l, x2: W - m.r, y1: Hh - m.b, y2: Hh - m.b, stroke: css("--axis") }, svg);
+  // Repères (moyenne, premières classes) : étiquettes sur deux lignes, ancrées vers
+  // l'intérieur du graphique pour ne jamais déborder.
+  const mHaut = 36;
+  svg.setAttribute("height", Hh + mHaut);
+  svg.setAttribute("viewBox", `0 ${-mHaut} ${W} ${Hh + mHaut}`);
+  (opt.reperes || []).forEach((r, i) => {
+    const x = sx(r.x), y = m.t - 8 - (opt.reperes.length - 1 - i) * 15;
+    S("line", { x1: x, x2: x, y1: m.t - 3, y2: Hh - m.b, stroke: css("--ink"), "stroke-width": 1.5, "stroke-dasharray": r.dash ? "4 3" : "" }, svg);
+    const droite = x > (m.l + W - m.r) / 2;
+    S("text", { x: x + (droite ? -5 : 5), y, "text-anchor": droite ? "end" : "start", fill: css("--ink"), "font-size": 11.5 }, svg).textContent = r.nom;
+  });
+}
+
+// ================================================================ Tous les sous-ensembles
+const NOMS_SE = { VoteSimple: "Vote simple", "SVM-CONCAT": "SVM CONCAT" };
+const nomSe = a => NOMS_SE[a] || a.replace("kPPV-", "k-PPV ");
+const couleurSe = a => css(COULEUR[a.replace("kPPV-", "").replace("VoteSimple", "Vote").replace("-CONCAT", "")] || "--s1");
+(() => {
+  const app = document.getElementById("se-app"), nb = document.getElementById("se-nb");
+  const apps = [...new Set(csv("sous_ensembles_resume").map(r => r.approche))];
+  remplirSelect(app, apps.map(a => ({ v: a, t: nomSe(a) })), apps.includes("VoteSimple") ? "VoteSimple" : apps[0]);
+  remplirSelect(nb, [6, 12], 6);
+  app.onchange = nb.onchange = () => rendus["6 / 12 / 18 classes"]();
+})();
+function rendreSousEnsembles() {
+  const res = csv("sous_ensembles_resume");
+  if (!res.length) { document.getElementById("c-se").textContent = "Lancez --experience sousensembles."; return; }
+  const a = document.getElementById("se-app").value, nb = +document.getElementById("se-nb").value;
+  const lignesA = res.filter(r => r.approche === a).sort((x, y) => x.nb_classes - y.nb_classes);
+  const coul = couleurSe(a);
+  const ys = lignesA.flatMap(r => [r.q25, r.T_reco_premieres, r.T_reco_moyen]);
+  lignes(document.getElementById("c-se"), {
+    series: [
+      { nom: "Moyenne (tous les choix)", couleur: coul, points: lignesA.map(r => ({ x: r.nb_classes, y: r.T_reco_moyen,
+        info: r.nb_sous_ensembles > 1 ? `± ${pct(r.ecart_type)} · Q1–Q3 ${pct(r.q25)} – ${pct(r.q75)}` : "" })) },
+      { nom: "Premières classes", couleur: css("--ink-2"), dash: true, points: lignesA.map(r => ({ x: r.nb_classes, y: r.T_reco_premieres,
+        info: r.nb_sous_ensembles > 1 ? `centile ${Math.round(100 * r.centile_premieres)}` : "" })) }],
+    bandes: [{ couleur: coul, points: lignesA.map(r => ({ x: r.nb_classes, lo: r.q25, hi: r.q75 })) }],
+    x: { min: 6, max: 18, ticks: [6, 12, 18], titre: "Nombre de classes" },
+    y: { min: Math.floor((Math.min(...ys) - 0.02) * 50) / 50, max: 1, fmt: v => pct(v, 0), titre: "T_reco (LOOCV)" },
+    titreTip: p => p.x + " classes" });
+
+  const r = res.find(x => x.approche === a && x.nb_classes === nb);
+  const dist = csv("sous_ensembles_distribution").filter(x => x.approche === a && x.nb_classes === nb);
+  if (r && dist.length) {
+    const xmin = Math.floor(r.T_reco_min * 50) / 50 - 0.01;
+    histogramme(document.getElementById("c-hist"), { valeurs: dist.map(d => ({ x: d.T_reco, n: d.nb_sous_ensembles })),
+      couleur: coul, largeur: 1 / (12 * nb), x: { min: xmin, max: 1.005, fmt: v => pct(v, 0), titre: `T_reco, ${r.nb_sous_ensembles} sous-ensembles de ${nb} classes` },
+      reperes: [{ x: r.T_reco_moyen, nom: "moyenne " + pct(r.T_reco_moyen) }, { x: r.T_reco_premieres, nom: "premières " + pct(r.T_reco_premieres), dash: true }] });
+  }
+
+  const pc = csv("sous_ensembles_par_classe").filter(x => x.approche === a);
+  const cls = [...new Set(pc.map(x => x.classe))].sort((x, y) => x - y);
+  barres(document.getElementById("c-cls"), { categories: cls.map(idClasse), h: 300,
+    series: [6, 12, 18].map((n, k) => ({ nom: n + " classes", couleur: css(["--o1", "--o2", "--o3"][k]),
+      valeurs: cls.map(c => (pc.find(x => x.classe === c && x.nb_classes === n) || {}).T_reco_classe) })),
+    y: { max: 1, fmt: v => pct(v, 0), titre: "T_reco de la classe" } });
+
+  tableau(document.getElementById("t-se"), ["Approche", "Classes", "Sous-ensembles", "Moyenne", "Écart-type", "Min", "Médiane", "Max", "Premières", "Centile"],
+    res.map(x => [nomSe(x.approche), x.nb_classes, x.mode + " (" + x.nb_sous_ensembles + ")", pct(x.T_reco_moyen, 2), pct(x.ecart_type, 2),
+      pct(x.T_reco_min), pct(x.mediane), pct(x.T_reco_max), pct(x.T_reco_premieres, 2), x.nb_sous_ensembles > 1 ? Math.round(100 * x.centile_premieres) : "—"]),
+    [0, 1, 0, 1, 1, 1, 1, 1, 1, 1]);
+}
+
+// ================================================================ Protocoles
+rendus["Protocoles"] = () => {
+  const serie = (rows, approche, nom, couleur, dash) => ({ nom, couleur, dash,
+    points: rows.filter(r => r.approche === approche).sort((a, b) => a.n_apprentissage - b.n_apprentissage)
+      .map(r => ({ x: r.n_apprentissage, y: r.T_reco_moyen, proto: r.protocole,
+        info: r.protocole === "LOOCV" ? "" : `± ${pct(r.ecart_type)} [${pct(r.T_reco_min)} – ${pct(r.T_reco_max)}]` })) });
+  const knn = csv("knn_protocoles_6classes");
+  const s1 = METHODES.map(m => serie(knn, "kPPV-" + m, "k-PPV " + m, css(COULEUR[m])));
+  const vote = csv("vote_protocoles_6classes"), sm = csv("svm_mlp_protocoles_6classes");
+  const s2 = [serie(vote, "VotePondere", "Vote pondéré", css("--s6")),
+    serie(sm, "SVM-CONCAT", "SVM CONCAT", css("--s7")), serie(sm, "SVM-ART", "SVM ART", css("--s7"), true),
+    serie(sm, "MLP-CONCAT", "MLP CONCAT", css("--s8")), serie(sm, "MLP-ART", "MLP ART", css("--s8"), true)].filter(s => s.points.length);
+  const ticks = [...new Set(knn.map(r => r.n_apprentissage))].sort((a, b) => a - b);
+  const nomProto = Object.fromEntries(knn.map(r => [r.n_apprentissage, r.protocole]));
+  const opt = (series) => {
+    const ys = series.flatMap(s => s.points.map(p => p.y));
+    return { series, x: { min: Math.min(...ticks) - 2, max: Math.max(...ticks) + 2, ticks, titre: "Échantillons d'apprentissage" },
+      y: { min: Math.floor((Math.min(...ys) - 0.02) * 50) / 50, max: 1, fmt: v => pct(v, 0), titre: "T_reco moyen" },
+      titreTip: p => `${nomProto[p.x] || p.proto} · ${p.x} en apprentissage` };
+  };
+  lignes(document.getElementById("c-prot1"), opt(s1));
+  lignes(document.getElementById("c-prot2"), opt(s2));
+};
+
+// ================================================================ Extensions
+(() => {
+  const nb = document.getElementById("ext-nb");
+  remplirSelect(nb, [6, 12, 18], 18);
+  nb.onchange = () => rendus["Extensions"]();
+})();
+rendus["Extensions"] = () => {
+  const nb = +document.getElementById("ext-nb").value;
+  const rej = csv("extensions_rejet").filter(r => r.nb_classes === nb);
+  barres(document.getElementById("c-rej"), {
+    categories: rej.map(r => r.seuil.replace("accord >= ", "≥ ")),
+    series: [{ nom: "T_reco", couleur: css("--s1"), valeurs: rej.map(r => r.T_reco) },
+             { nom: "T_rej", couleur: css("--s2"), valeurs: rej.map(r => r.T_rej) },
+             { nom: "Fiabilité", couleur: css("--s3"), valeurs: rej.map(r => r.fiabilite) }],
+    y: { max: 1, fmt: v => pct(v, 0) } });
+  const bay = csv("extensions_bayes").filter(r => r.nb_classes === nb);
+  const val = (m, col) => { const r = bay.find(x => x.methode === m); return r ? r[col] : null; };
+  barres(document.getElementById("c-bay"), {
+    categories: METHODES,
+    series: [{ nom: "k-PPV", couleur: css("--s1"), valeurs: METHODES.map(m => val(m, "T_reco_knn")) },
+             { nom: "Bayes (var. par classe)", couleur: css("--s2"), valeurs: METHODES.map(m => val(m, "T_reco_bayes_var_classe")) },
+             { nom: "Bayes (var. commune)", couleur: css("--s3"), valeurs: METHODES.map(m => val(m, "T_reco_bayes_var_commune")) }],
+    y: { max: 1, fmt: v => pct(v, 0) } });
+  tableau(document.getElementById("t-kauto"), ["Méthode", "Classes", "k fixé", "T_reco k fixé", "T_reco k auto", "k choisis (k = nombre de plis)"],
+    csv("extensions_k_auto").map(r => [r.methode, r.nb_classes, r.k_fixe, pct(r.T_reco_k_fixe), pct(r.T_reco_k_auto),
+      String(r.k_choisis).replace(/[{}]/g, "").replace(/;/g, ",")]), [0, 1, 1, 1, 1, 0]);
+};
+
+// ---------------------------------------------------------------- démarrage
+if (!DONNEES) {
+  document.querySelector("main").innerHTML = "<p class='lead'>Aucune donnée : ouvrez le fichier généré results/tableau_de_bord.html.</p>";
+} else {
+  document.getElementById("genere").textContent = "Généré le " + DONNEES.genere + " · " + Object.keys(DONNEES.csv).length + " fichiers de résultats";
+  const h = decodeURIComponent(location.hash.slice(1));
+  ouvrir(onglets.some(s => s.dataset.tab === h) ? h : "Vue d'ensemble");
+}
+</script>
+</body>
+</html>

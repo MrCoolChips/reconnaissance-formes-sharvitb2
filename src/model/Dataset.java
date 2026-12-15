@@ -59,6 +59,26 @@ public final class Dataset {
         return new Dataset(r);
     }
 
+    /**
+     * Restreint la base à un ensemble quelconque de classes (étude des sous-ensembles).
+     *
+     * @param classesRetenues étiquettes des classes à conserver
+     * @return une nouvelle base ne contenant que ces classes
+     */
+    public Dataset restreindre(int[] classesRetenues) {
+        java.util.Set<Integer> s = new java.util.HashSet<>();
+        for (int c : classesRetenues) {
+            s.add(c);
+        }
+        List<Echantillon> r = new ArrayList<>();
+        for (Echantillon e : echantillons) {
+            if (s.contains(e.classe())) {
+                r.add(e);
+            }
+        }
+        return new Dataset(r);
+    }
+
     /** @return les étiquettes de classe distinctes, triées par ordre croissant. */
     public int[] classes() {
         return echantillons.stream().mapToInt(Echantillon::classe).distinct().sorted().toArray();
